@@ -40,8 +40,8 @@ from warnings import WarningMessage
 import numpy as np
 import os
 
-from isaacgym.torch_utils import *
-from isaacgym import gymtorch, gymapi, gymutil
+from isaacgym.python.isaacgym.torch_utils import *
+from isaacgym.python.isaacgym import gymtorch, gymapi, gymutil
 
 import torch, torchvision
 from torch import Tensor
@@ -109,7 +109,7 @@ class LeggedRobot(BaseTask):
         self.lookat_id = 8
         self.init_done = False
         self._parse_cfg(self.cfg)
-        super().__init__(self.cfg, sim_params, physics_engine, sim_device, headless)
+        super().__init__(self.cfg, sim_params, physics_engine, "cpu", headless)
 
         self.resize_transform = torchvision.transforms.Resize((self.cfg.depth.resized[0], self.cfg.depth.resized[1]),
                                                               interpolation=torchvision.transforms.InterpolationMode.BICUBIC)
@@ -1236,9 +1236,9 @@ class LeggedRobot(BaseTask):
             self.cfg.depth.camera_num_envs = min(self.cfg.depth.camera_num_envs, self.num_envs)
             self.depth_index_without_crawl_tilt = np.random.choice(range(self.tilt_start_idx), self.cfg.depth.camera_num_envs
                                                              - (self.crawl_end_idx - self.tilt_start_idx), replace=False)
-            self.depth_index_without_crawl_tilt = np.sort(self.depth_index_without_crawl_tilt).astype(np.int)
-            self.depth_index = np.concatenate((self.depth_index_without_crawl_tilt, range(self.tilt_start_idx, self.crawl_end_idx))).astype(np.int)
-            self.depth_index_inverse = -np.ones(self.num_envs, dtype=np.int)
+            self.depth_index_without_crawl_tilt = np.sort(self.depth_index_without_crawl_tilt).astype(np.int32)
+            self.depth_index = np.concatenate((self.depth_index_without_crawl_tilt, range(self.tilt_start_idx, self.crawl_end_idx))).astype(np.int32)
+            self.depth_index_inverse = -np.ones(self.num_envs, dtype=np.int32)
             for i in range(len(self.depth_index)):
                 self.depth_index_inverse[self.depth_index[i]] = i
 

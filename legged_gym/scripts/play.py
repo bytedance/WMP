@@ -40,7 +40,7 @@ parentdir = os.path.dirname(os.path.dirname(currentdir))
 os.sys.path.insert(0, parentdir)
 from legged_gym import LEGGED_GYM_ROOT_DIR
 
-import isaacgym
+import isaacgym.python.isaacgym
 from legged_gym.envs import *
 from legged_gym.utils import  get_args, export_policy_as_jit, task_registry, Logger
 

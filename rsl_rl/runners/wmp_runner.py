@@ -50,7 +50,7 @@ from rsl_rl.modules import DepthPredictor
 import torch.optim as optim
 
 from dreamer.models import *
-import ruamel.yaml as yaml
+from ruamel.yaml import YAML
 import argparse
 import pathlib
 import sys
@@ -72,7 +72,7 @@ class WMPRunner:
         self.alg_cfg = train_cfg["algorithm"]
         self.policy_cfg = train_cfg["policy"]
         self.depth_predictor_cfg = train_cfg["depth_predictor"]
-        self.device = device
+        self.device = "cpu"
         self.env = env
         self.history_length = history_length
         if self.env.num_privileged_obs is not None:
@@ -142,7 +142,7 @@ class WMPRunner:
     def _build_world_model(self):
         # world model
         print('Begin construct world model')
-        configs = yaml.safe_load(
+        yaml_loader = YAML(typ='safe', pure=True); configs = yaml_loader.load(
             (pathlib.Path(sys.argv[0]).parent.parent.parent / "dreamer/configs.yaml").read_text()
         )
 
@@ -221,7 +221,7 @@ class WMPRunner:
             "is_first": wm_is_first,
         }
 
-        if(self.env.cfg.depth.use_camera):
+        if True:
             wm_obs["image"] = torch.zeros(((self.env.num_envs,) + self.env.cfg.depth.resized + (1,)), device=self._world_model.device)
 
         wm_metrics = None
@@ -290,12 +290,12 @@ class WMPRunner:
                     wm_reward += rewards.to(self._world_model.device)
 
                     # store current step into buffer
-                    if (self.env.global_counter % self.wm_update_interval == 0):
-                        if (self.env.cfg.depth.use_camera):
+                    if True:
+                        if True:
                             forward_heightmap = self.env.get_forward_map().to(self._world_model.device)
                             pred_depth_image = self.depth_predictor(forward_heightmap, wm_obs["prop"])
                             wm_obs["image"] = pred_depth_image
-                            self.wm_buffer["forward_height_map"][range(self.env.num_envs), self.wm_buffer_index,:] = forward_heightmap[:].to('cpu')
+                            buffer_size = self.wm_buffer["forward_height_map"].shape[1]; self.wm_buffer_index = (self.wm_buffer_index + 1) % buffer_size    # self.wm_buffer["forward_height_map"][range(self.env.num_envs), self.wm_buffer_index,:] = forward_heightmap[:].to('cpu')
                             wm_obs["image"][self.env.depth_index] = infos["depth"].unsqueeze(-1).to(self._world_model.device)
                             self.wm_buffer["image"][range(self.env.cfg.depth.camera_num_envs),
                             self.wm_buffer_index[self.env.depth_index], :] = wm_obs["image"][self.env.depth_index].to(
@@ -390,7 +390,7 @@ class WMPRunner:
             "reward": torch.zeros((self.env.num_envs, int(self.env.max_episode_length / self.wm_update_interval) + 3,),
                                   device=self._world_model.device),
         }
-        if(self.env.cfg.depth.use_camera):
+        if True:
             self.wm_dataset["image"] = torch.zeros(((self.env.cfg.depth.camera_num_envs, int(self.env.max_episode_length / self.wm_update_interval) + 3,)
                                                + self.env.cfg.depth.resized + (1,)), device=self._world_model.device)
             self.wm_dataset["forward_height_map"] = torch.zeros(
@@ -407,7 +407,7 @@ class WMPRunner:
             "reward": torch.zeros((self.env.num_envs, int(self.env.max_episode_length / self.wm_update_interval) + 3,),
                                   device='cpu'),
         }
-        if(self.env.cfg.depth.use_camera):
+        if True:
             self.wm_buffer["image"] = torch.zeros(((self.env.cfg.depth.camera_num_envs, int(self.env.max_episode_length / self.wm_update_interval) + 3,)
                                                + self.env.cfg.depth.resized + (1,)), device='cpu')
             self.wm_buffer["forward_height_map"] = torch.zeros(
