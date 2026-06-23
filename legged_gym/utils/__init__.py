@@ -34,3 +34,4 @@ from .logger import Logger
 from .math import *
 from .trimesh import *
 from .terrain import Terrain
+from .export_inference_model import *

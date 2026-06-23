@@ -40,6 +40,7 @@ from isaacgym import gymapi
 from isaacgym import gymutil
 
 from legged_gym import LEGGED_GYM_ROOT_DIR, LEGGED_GYM_ENVS_DIR
+from legged_gym.utils.export_inference_model import *
 
 def class_to_dict(obj) -> dict:
     if not  hasattr(obj,"__dict__"):
@@ -196,6 +197,94 @@ def export_policy_as_jit(actor_critic, path):
         traced_script_module = torch.jit.script(model)
         traced_script_module.save(path)
 
+def export_2m_as_onnx(actor_critic, world_model, path):
+    os.makedirs(path, exist_ok=True)
+    actor_copy = copy.deepcopy(actor_critic)
+
+    # ==========================
+    # 1️⃣ World Model → ONNX
+    # ==========================
+    wm_model = WorldModelInference(world_model).cpu().eval()
+
+    dummy_prop = torch.zeros(1, 33)
+    dummy_img = torch.zeros(1, 64, 64, 1)
+    dummy_action = torch.zeros(1, world_model.dynamics._num_actions)
+    dummy_is_first = torch.zeros(1)
+
+    dummy_state = world_model.dynamics.initial(1)
+
+    dummy_inputs = (
+        dummy_prop,
+        dummy_img,
+        dummy_state["logit"],
+        dummy_state["stoch"],
+        dummy_state["deter"],
+        dummy_action,
+        dummy_is_first,
+    )
+
+    input_names = [
+        "prop",
+        "img",
+        "logit",
+        "stoch",
+        "deter",
+        "action",
+        "is_first",
+    ]
+
+    output_names = [
+        "out_logit",
+        "out_stoch",
+        "out_deter",
+        "wm_feature",
+    ]
+
+    torch.onnx.export(
+        wm_model,
+        dummy_inputs,
+        os.path.join(path, "world_model.onnx"),
+        input_names=input_names,
+        output_names=output_names,
+        opset_version=17,
+        do_constant_folding=False,
+        dynamic_axes={
+            "prop": {0: "batch"},
+            "img": {0: "batch"},
+            "logit": {0: "batch"},
+            "stoch": {0: "batch"},
+            "deter": {0: "batch"},
+            "action": {0: "batch"},
+            "is_first": {0: "batch"},
+        },
+    )
+    print("World model ONNX exported.")
+
+    # ==========================
+    # 2️⃣ Policy → ONNX
+    # ==========================
+    policy_model = PolicyInference(actor_copy).cpu().eval()
+
+    dummy_command = torch.zeros(1, 3)
+    dummy_history = torch.zeros(1, 210)
+    dummy_wm_feature = torch.zeros(1, 512)
+    torch.onnx.export(
+        policy_model,
+        (dummy_command, dummy_history, dummy_wm_feature),
+        os.path.join(path, "policy.onnx"),
+        input_names=["command", "history", "wm_feature"],
+        output_names=["action"],
+        opset_version=17,
+        do_constant_folding=False,
+        dynamic_axes={
+            "command": {0: "batch"},
+            "history": {0: "batch"},
+            "wm_feature": {0: "batch"},
+        },
+    )
+
+    print("Policy ONNX exported.")
+    
 class PolicyExporterLSTM(torch.nn.Module):
     def __init__(self, actor_critic):
         super().__init__()
